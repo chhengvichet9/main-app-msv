@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Main app MSV - កត់ត្រាហិរញ្ញវត្ថុផ្ទាល់ខ្លួន</title>
+    <!-- Google Fonts: Kantumruy Pro -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Kantumruy Pro"', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            font-family: 'Kantumruy Pro', sans-serif;
+            background-color: #f1f5f9;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* Print styles for clean Khmer PDF Export */
+        @media print {
+            body {
+                background-color: #ffffff !important;
+                padding: 0 !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .print-only {
+                display: block !important;
+            }
+        }
+        .print-only {
+            display: none;
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen pb-10">
+
+    <!-- Toast Notification -->
+    <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[90%] max-w-sm flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Custom Confirm Modal -->
+    <div id="confirm-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-xl max-w-xs w-full p-6 text-center">
+            <div class="w-12 h-12 rounded-2xl bg-rose-50 text-rose-500 flex items-center justify-center mx-auto mb-3 text-xl">
+                <i class="fa-solid fa-trash-can"></i>
+            </div>
+            <h3 class="text-base font-bold text-slate-800 mb-1">បញ្ជាក់ការលុប</h3>
+            <p class="text-sm text-slate-500 mb-5">តើអ្នកពិតជាចង់លុបកំណត់ត្រានេះមែនទេ?</p>
+            <div class="grid grid-cols-2 gap-3">
+                <button type="button" id="confirm-cancel-btn" class="py-3 rounded-2xl text-sm font-semibold text-slate-600 bg-slate-100 active:scale-95 transition">បោះបង់</button>
+                <button type="button" id="confirm-ok-btn" class="py-3 rounded-2xl text-sm font-semibold text-white bg-rose-600 active:scale-95 transition">លុប</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Saving Goal Modal -->
+    <div id="goal-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-xl max-w-xs w-full p-6">
+            <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-3 text-xl">
+                <i class="fa-solid fa-bullseye"></i>
+            </div>
+            <h3 class="text-base font-bold text-slate-800 text-center mb-1">កំណត់គោលដៅសន្សំ</h3>
+            <p class="text-xs text-slate-500 text-center mb-4">បញ្ចូលចំនួនទឹកប្រាក់ដែលអ្នកចង់សន្សំឱ្យបាន (<span id="goal-curr-symbol">$</span>)</p>
+            <input type="number" id="goal-input" min="1" step="0.01" inputmode="decimal" placeholder="1000" class="w-full px-4 py-3 rounded-2xl bg-slate-50 border border-slate-200 text-base font-bold text-center text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 mb-4">
+            <div class="grid grid-cols-2 gap-3">
+                <button type="button" onclick="closeGoalModal()" class="py-3 rounded-2xl text-sm font-semibold text-slate-600 bg-slate-100 active:scale-95 transition">បោះបង់</button>
+                <button type="button" onclick="saveSavingGoal()" class="py-3 rounded-2xl text-sm font-semibold text-white bg-emerald-600 active:scale-95 transition">រក្សាទុក</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Mobile App Wrapper -->
+    <div class="max-w-md mx-auto min-h-screen flex flex-col">
+        <!-- Top Header -->
+        <header class="no-print sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-9 h-9 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
+                    <i class="fa-solid fa-wallet text-sm"></i>
+                </div>
+                <div class="min-w-0">
+                    <span class="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-full border border-indigo-100">
+                        Main app MSV
+                    </span>
+                    <h1 class="text-sm font-bold text-slate-800 truncate mt-0.5">កត់ត្រាហិរញ្ញវត្ថុផ្ទាល់ខ្លួន</h1>
+                </div>
+            </div>
+
+            <!-- Currency Toggle -->
+            <div class="bg-slate-100 p-1 rounded-xl flex items-center gap-1 shrink-0">
+                <button type="button" id="curr-usd" onclick="setCurrency('USD')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition bg-white text-indigo-600 shadow-sm">
+                    $
+                </button>
+                <button type="button" id="curr-khr" onclick="setCurrency('KHR')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition text-slate-500">
+                    ៛
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="flex-1 p-4 space-y-5">
+
+            <!-- Highlighted Total Accumulated Savings & Income Banner (ALL TIME) -->
+            <section class="relative overflow-hidden bg-gradient-to-br from-emerald-500 via-teal-600 to-cyan-700 rounded-3xl p-5 text-white shadow-lg shadow-emerald-200/60">
+                <div class="absolute -right-6 -top-6 w-28 h-28 rounded-full bg-white/10 blur-sm pointer-events-none"></div>
+                <div class="absolute -left-4 -bottom-8 w-24 h-24 rounded-full bg-white/10 blur-sm pointer-events-none"></div>
+
+                <div class="relative flex items-center justify-between gap-2 mb-3">
+                    <p class="text-xs font-semibold text-emerald-50/95 flex items-center gap-1.5">
+                        <i class="fa-solid fa-chart-line"></i>
+                        សង្ខេបសរុប (ទាំងអស់)
+                    </p>
+                    <button type="button" onclick="openGoalModal()" class="shrink-0 bg-white/20 hover:bg-white/30 active:scale-95 transition backdrop-blur-sm text-white text-[11px] font-bold px-3 py-1.5 rounded-2xl flex items-center gap-1.5 border border-white/25">
+                        <i class="fa-solid fa-pen-to-square"></i>
+                        <span>កំណត់គោលដៅ</span>
+                    </button>
+                </div>
+
+                <!-- Side-by-Side Total Income & Total Savings -->
+                <div class="relative grid grid-cols-2 gap-2.5">
+                    <div class="bg-white/15 backdrop-blur-sm rounded-2xl p-3 border border-white/20 min-w-0">
+                        <p class="text-[11px] font-medium text-emerald-50/90 flex items-center gap-1.5 mb-1">
+                            <i class="fa-solid fa-arrow-trend-up text-emerald-200"></i>
+                            ប្រាក់ចំណូលសរុប
+                        </p>
+                        <h2 id="all-time-income" class="text-xl sm:text-2xl font-bold tracking-tight truncate">$0.00</h2>
+                    </div>
+                    <div class="bg-white/15 backdrop-blur-sm rounded-2xl p-3 border border-white/20 min-w-0">
+                        <p class="text-[11px] font-medium text-emerald-50/90 flex items-center gap-1.5 mb-1">
+                            <i class="fa-solid fa-piggy-bank text-amber-300"></i>
+                            ប្រាក់សន្សំសរុប
+                        </p>
+                        <h2 id="all-time-saving" class="text-xl sm:text-2xl font-bold tracking-tight truncate">$0.00</h2>
+                    </div>
+                </div>
+
+                <!-- Visual Saving Goal Progress Bar -->
+                <div class="relative mt-4 bg-black/15 backdrop-blur-sm rounded-2xl p-3 border border-white/15">
+                    <div class="flex items-center justify-between text-[11px] mb-1.5">
+                        <span class="font-medium text-emerald-50 flex items-center gap-1">
+                            <i class="fa-solid fa-bullseye text-amber-300"></i>
+                            គោលដៅ៖ <strong id="saving-goal-display" class="text-white">$1,000.00</strong>
+                        </span>
+                        <span id="saving-goal-percent" class="font-bold text-amber-300">0%</span>
+                    </div>
+                    <div class="w-full h-2.5 bg-white/20 rounded-full overflow-hidden">
+                        <div id="saving-goal-bar" class="h-full bg-gradient-to-r from-amber-300 to-emerald-200 rounded-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                    <p id="saving-goal-remaining" class="text-[10px] text-emerald-50/90 mt-1.5 text-right">នៅខ្វះ $1,000.00 ទៀតដល់គោលដៅ</p>
+                </div>
+
+                <!-- Savings Breakdown by Today / Month / Year -->
+                <div class="relative grid grid-cols-3 gap-2 mt-3.5 text-center">
+                    <div class="bg-white/15 backdrop-blur-sm rounded-2xl px-2 py-2.5 border border-white/10">
+                        <p class="text-[10px] text-emerald-50/90 flex items-center justify-center gap-1">
+                            <i class="fa-regular fa-sun text-amber-200"></i> ថ្ងៃនេះ
+                        </p>
+                        <p id="total-sav-day" class="text-xs sm:text-sm font-bold truncate mt-1">$0.00</p>
+                    </div>
+                    <div class="bg-white/15 backdrop-blur-sm rounded-2xl px-2 py-2.5 border border-white/10">
+                        <p class="text-[10px] text-emerald-50/90 flex items-center justify-center gap-1">
+                            <i class="fa-regular fa-calendar text-cyan-200"></i> ខែនេះ
+                        </p>
+                        <p id="total-sav-month" class="text-xs sm:text-sm font-bold truncate mt-1">$0.00</p>
+                    </div>
+                    <div class="bg-white/15 backdrop-blur-sm rounded-2xl px-2 py-2.5 border border-white/10">
+                        <p class="text-[10px] text-emerald-50/90 flex items-center justify-center gap-1">
+                            <i class="fa-solid fa-calendar-check text-emerald-200"></i> ឆ្នាំនេះ
+                        </p>
+                        <p id="total-sav-year" class="text-xs sm:text-sm font-bold truncate mt-1">$0.00</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Period Filter (Day / Month / Year) -->
+            <section class="no-print bg-white rounded-3xl p-4 shadow-sm border border-slate-100 space-y-3">
+                <div class="grid grid-cols-3 gap-1.5 bg-slate-100 p-1 rounded-2xl">
+                    <button type="button" data-period="day" onclick="setPeriod('day')" class="period-btn py-2.5 rounded-xl text-xs font-bold transition">
+                        ប្រចាំថ្ងៃ
+                    </button>
+                    <button type="button" data-period="month" onclick="setPeriod('month')" class="period-btn py-2.5 rounded-xl text-xs font-bold transition">
+                        ប្រចាំខែ
+                    </button>
+                    <button type="button" data-period="year" onclick="setPeriod('year')" class="period-btn py-2.5 rounded-xl text-xs font-bold transition">
+                        ប្រចាំឆ្នាំ
+                    </button>
+                </div>
+
+                <div class="flex items-center justify-between gap-2 bg-slate-50 rounded-2xl px-3.5 py-2.5 border border-slate-200/70">
+                    <span class="text-xs font-medium text-slate-500 flex items-center gap-1.5">
+                        <i class="fa-regular fa-calendar text-indigo-500"></i>
+                        <span id="picker-label">ជ្រើសរើសថ្ងៃ</span>
+                    </span>
+                    <input type="date" id="filter-date" onchange="renderApp()" class="bg-transparent text-sm font-bold text-slate-800 focus:outline-none">
+                    <input type="month" id="filter-month" onchange="renderApp()" class="hidden bg-transparent text-sm font-bold text-slate-800 focus:outline-none">
+                    <select id="filter-year" onchange="renderApp()" class="hidden bg-transparent text-sm font-bold text-slate-800 focus:outline-none"></select>
+                </div>
+            </section>
+
+            <!-- Summary Cards -->
+            <section class="grid grid-cols-3 gap-2.5">
+                <div class="bg-white rounded-3xl p-3.5 shadow-sm border border-emerald-100 flex flex-col justify-between">
+                    <div class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center mb-2">
+                        <i class="fa-solid fa-arrow-trend-up text-sm"></i>
+                    </div>
+                    <p class="text-[11px] font-medium text-slate-500">ប្រាក់ចំណូល</p>
+                    <p id="sum-income" class="text-sm sm:text-base font-bold text-emerald-600 truncate mt-0.5">$0.00</p>
+                </div>
+
+                <div class="bg-white rounded-3xl p-3.5 shadow-sm border border-rose-100 flex flex-col justify-between">
+                    <div class="w-8 h-8 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center mb-2">
+                        <i class="fa-solid fa-arrow-trend-down text-sm"></i>
+                    </div>
+                    <p class="text-[11px] font-medium text-slate-500">ប្រាក់ចំណាយ</p>
+                    <p id="sum-expense" class="text-sm sm:text-base font-bold text-rose-600 truncate mt-0.5">$0.00</p>
+                </div>
+
+                <div class="bg-white rounded-3xl p-3.5 shadow-sm border border-amber-100 flex flex-col justify-between">
+                    <div class="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center mb-2">
+                        <i class="fa-solid fa-piggy-bank text-sm"></i>
+                    </div>
+                    <p class="text-[11px] font-medium text-slate-500">ប្រាក់សន្សំ</p>
+                    <p id="sum-saving" class="text-sm sm:text-base font-bold text-amber-600 truncate mt-0.5">$0.00</p>
+                </div>
+            </section>
+
+            <!-- Add Entry Form -->
+            <section class="no-print bg-white rounded-3xl p-4 shadow-sm border border-slate-100">
+                <h2 class="text-sm font-bold text-slate-800 mb-3 flex items-center gap-2">
+                    <i class="fa-solid fa-circle-plus text-indigo-600"></i>
+                    កត់ត្រាថ្មី
+                </h2>
+
+                <form id="entry-form" onsubmit="handleAddEntry(event)" class="space-y-3.5">
+                    <div class="grid grid-cols-3 gap-2">
+                        <button type="button" data-type="income" onclick="setFormType('income')" class="type-btn py-3 rounded-2xl text-xs font-bold border transition flex flex-col items-center gap-1">
+                            <i class="fa-solid fa-arrow-trend-up text-sm"></i>
+                            <span>ចំណូល</span>
+                        </button>
+                        <button type="button" data-type="expense" onclick="setFormType('expense')" class="type-btn py-3 rounded-2xl text-xs font-bold border transition flex flex-col items-center gap-1">
+                            <i class="fa-solid fa-arrow-trend-down text-sm"></i>
+                            <span>ចំណាយ</span>
+                        </button>
+                        <button type="button" data-type="saving" onclick="setFormType('saving')" class="type-btn py-3 rounded-2xl text-xs font-bold border transition flex flex-col items-center gap-1">
+                            <i class="fa-solid fa-piggy-bank text-sm"></i>
+                            <span>សន្សំ</span>
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-500 mb-1">ចំនួនទឹកប្រាក់ (<span id="form-curr-symbol">$</span>)</label>
+                            <input type="number" id="entry-amount" required min="0.01" step="0.01" inputmode="decimal" placeholder="0.00" class="w-full px-3.5 py-3 rounded-2xl bg-slate-50 border border-slate-200 text-base font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-500 mb-1">កាលបរិច្ឆេទ</label>
+                            <input type="date" id="entry-date" required class="w-full px-3 py-3 rounded-2xl bg-slate-50 border border-slate-200 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-slate-500 mb-1">កំណត់ចំណាំខ្លីៗ (មិនបង្ខំ)</label>
+                        <input type="text" id="entry-note" placeholder="ឧ. ប្រាក់ខែ, ទិញម្ហូប, សន្សំ..." class="w-full px-3.5 py-3 rounded-2xl bg-slate-50 border border-slate-200 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+
+                    <button type="submit" class="w-full py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white text-sm font-bold shadow-md shadow-indigo-200 transition flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-floppy-disk"></i>
+                        <span>រក្សាទុកទិន្នន័យ</span>
+                    </button>
+                </form>
+            </section>
+
+            <!-- History List -->
+            <section class="no-print space-y-3">
+                <div class="flex items-center justify-between px-1">
+                    <h2 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+                        <i class="fa-solid fa-clock-rotate-left text-slate-400"></i>
+                        ប្រវត្តិប្រតិបត្តិការ
+                    </h2>
+                    <span id="history-count" class="text-[11px] font-semibold bg-slate-200/70 text-slate-600 px-2.5 py-1 rounded-full">0 មុខ</span>
+                </div>
+
+                <div class="grid grid-cols-4 gap-1.5 bg-white p-1.5 rounded-2xl shadow-sm border border-slate-100">
+                    <button type="button" data-hfilter="all" onclick="setHistoryFilter('all')" class="hfilter-btn py-2 rounded-xl text-[11px] font-bold transition bg-indigo-600 text-white">
+                        ទាំងអស់
+                    </button>
+                    <button type="button" data-hfilter="saving" onclick="setHistoryFilter('saving')" class="hfilter-btn py-2 rounded-xl text-[11px] font-bold transition text-slate-500">
+                        សន្សំ
+                    </button>
+                    <button type="button" data-hfilter="income" onclick="setHistoryFilter('income')" class="hfilter-btn py-2 rounded-xl text-[11px] font-bold transition text-slate-500">
+                        ចំណូល
+                    </button>
+                    <button type="button" data-hfilter="expense" onclick="setHistoryFilter('expense')" class="hfilter-btn py-2 rounded-xl text-[11px] font-bold transition text-slate-500">
+                        ចំណាយ
+                    </button>
+                </div>
+
+                <div id="history-list" class="space-y-2.5"></div>
+            </section>
+
+            <!-- Backup, Restore & Export PDF Section -->
+            <section class="no-print bg-white rounded-3xl p-4 shadow-sm border border-slate-100 space-y-3">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+                        <i class="fa-solid fa-database text-indigo-600"></i>
+                        ទិន្នន័យ និងរបាយការណ៍
+                    </h2>
+                    <span class="text-[10px] font-medium text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-full flex items-center gap-1">
+                        <i class="fa-solid fa-mobile-screen-button"></i> រក្សាទុកក្នុងទូរស័ព្ទ
+                    </span>
+                </div>
+
+                <div class="grid grid-cols-3 gap-2">
+                    <button type="button" onclick="backupDataJSON()" class="py-3 px-2 rounded-2xl bg-indigo-50 hover:bg-indigo-100 active:scale-95 transition text-indigo-700 text-xs font-bold flex flex-col items-center gap-1.5 border border-indigo-100">
+                        <i class="fa-solid fa-download text-base"></i>
+                        <span>Backup</span>
+                    </button>
+                    <button type="button" onclick="triggerRestore()" class="py-3 px-2 rounded-2xl bg-amber-50 hover:bg-amber-100 active:scale-95 transition text-amber-700 text-xs font-bold flex flex-col items-center gap-1.5 border border-amber-100">
+                        <i class="fa-solid fa-upload text-base"></i>
+                        <span>Restore</span>
+                    </button>
+                    <button type="button" onclick="exportToPDF()" class="py-3 px-2 rounded-2xl bg-rose-50 hover:bg-rose-100 active:scale-95 transition text-rose-700 text-xs font-bold flex flex-col items-center gap-1.5 border border-rose-100">
+                        <i class="fa-solid fa-file-pdf text-base"></i>
+                        <span>Export PDF</span>
+                    </button>
+                </div>
+                <input type="file" id="restore-file-input" accept=".json,application/json" class="hidden" onchange="handleRestoreFile(event)">
+            </section>
+        </main>
+    </div>
+
+    <!-- Printable PDF Report -->
+    <div id="pdf-report" class="print-only p-6 text-slate-800 bg-white max-w-3xl mx-auto">
+        <div class="border-b-2 border-indigo-600 pb-4 mb-6 flex justify-between items-end">
+            <div>
+                <h1 class="text-2xl font-bold text-indigo-700">របាយការណ៍ហិរញ្ញវត្ថុផ្ទាល់ខ្លួន - Main app MSV</h1>
+                <p class="text-xs text-slate-500 mt-1">បង្កើតនៅថ្ងៃ៖ <span id="pdf-date"></span></p>
+            </div>
+            <div class="text-right">
+                <p class="text-xs text-slate-500">រូបិយប័ណ្ណ៖ <span id="pdf-currency" class="font-bold">USD ($)</span></p>
+            </div>
+        </div>
+        <div class="grid grid-cols-3 gap-4 mb-6">
+            <div class="border border-emerald-200 bg-emerald-50 rounded-xl p-3">
+                <p class="text-xs text-emerald-700">ចំណូលសរុប (ទាំងអស់)</p>
+                <p id="pdf-total-income" class="text-lg font-bold text-emerald-800 mt-1">$0.00</p>
+            </div>
+            <div class="border border-rose-200 bg-rose-50 rounded-xl p-3">
+                <p class="text-xs text-rose-700">ចំណាយសរុប (ទាំងអស់)</p>
+                <p id="pdf-total-expense" class="text-lg font-bold text-rose-800 mt-1">$0.00</p>
+            </div>
+            <div class="border border-amber-200 bg-amber-50 rounded-xl p-3">
+                <p class="text-xs text-amber-700">ប្រាក់សន្សំសរុប (ទាំងអស់)</p>
+                <p id="pdf-total-saving" class="text-lg font-bold text-amber-800 mt-1">$0.00</p>
+            </div>
+        </div>
+        <table class="w-full text-left border-collapse text-xs">
+            <thead>
+                <tr class="bg-slate-100 border-b border-slate-300">
+                    <th class="py-2 px-3">កាលបរិច្ឆេទ</th>
+                    <th class="py-2 px-3">ប្រភេទ</th>
+                    <th class="py-2 px-3">កំណត់ចំណាំ</th>
+                    <th class="py-2 px-3 text-right">ចំនួនទឹកប្រាក់</th>
+                </tr>
+            </thead>
+            <tbody id="pdf-table-body"></tbody>
+        </table>
+    </div>
+
+    <script>
+        const STORAGE_KEY = 'MAIN_APP_MSV_FINANCE_V1';
+        const KHR_RATE = 4100;
+
+        let state = {
+            currency: 'USD',
+            period: 'day',
+            formType: 'expense',
+            historyFilter: 'all',
+            savingGoalUSD: 1000,
+            entries: []
+        };
+
+        function getTodayStr() {
+            const d = new Date();
+            const y = d.getFullYear();
+            const m = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${y}-${m}-${day}`;
+        }
+
+        function getCurrentMonthStr() {
+            return getTodayStr().slice(0, 7);
+        }
+
+        function showToast(msg, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const el = document.createElement('div');
+            const bg = type === 'error' ? 'bg-rose-600' : 'bg-slate-900';
+            el.className = `${bg} text-white text-xs font-semibold px-4 py-3 rounded-2xl shadow-lg text-center`;
+            el.textContent = msg;
+            container.appendChild(el);
+            setTimeout(() => el.remove(), 2500);
+        }
+
+        function loadData() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) {
+                    const today = getTodayStr();
+                    state.entries = [
+                        { id: 1, type: 'income', amountUSD: 500, date: today, note: 'ប្រាក់ខែគំរូ' },
+                        { id: 2, type: 'saving', amountUSD: 120, date: today, note: 'សន្សំប្រចាំថ្ងៃ' },
+                        { id: 3, type: 'expense', amountUSD: 12.5, date: today, note: 'អាហារថ្ងៃត្រង់' }
+                    ];
+                    saveData();
+                    return;
+                }
+                const parsed = JSON.parse(raw);
+                state.currency = parsed.currency === 'KHR' ? 'KHR' : 'USD';
+                state.savingGoalUSD = Number(parsed.savingGoalUSD) > 0 ? Number(parsed.savingGoalUSD) : 1000;
+                state.entries = Array.isArray(parsed.entries) ? parsed.entries : [];
+            } catch (e) {
+                state.entries = [];
+            }
+        }
+
+        function saveData() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                    currency: state.currency,
+                    savingGoalUSD: state.savingGoalUSD,
+                    entries: state.entries
+                }));
+            } catch (e) {
+                showToast('មិនអាចរក្សាទុកក្នុងទូរស័ព្ទបានទេ', 'error');
+            }
+        }
+
+        function formatMoney(amountUSD) {
+            const val = Number(amountUSD) || 0;
+            if (state.currency === 'KHR') {
+                return Math.round(val * KHR_RATE).toLocaleString('en-US') + ' ៛';
+            }
+            return '$' + val.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        function setCurrency(curr) {
+            state.currency = curr;
+            const usdBtn = document.getElementById('curr-usd');
+            const khrBtn = document.getElementById('curr-khr');
+            if (curr === 'USD') {
+                usdBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition bg-white text-indigo-600 shadow-sm';
+                khrBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition text-slate-500';
+                document.getElementById('form-curr-symbol').textContent = '$';
+                document.getElementById('goal-curr-symbol').textContent = '$';
+            } else {
+                khrBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition bg-white text-indigo-600 shadow-sm';
+                usdBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition text-slate-500';
+                document.getElementById('form-curr-symbol').textContent = '៛';
+                document.getElementById('goal-curr-symbol').textContent = '៛';
+            }
+            saveData();
+            renderApp();
+        }
+
+        function setPeriod(period) {
+            state.period = period;
+            document.querySelectorAll('.period-btn').forEach(btn => {
+                if (btn.dataset.period === period) {
+                    btn.className = 'period-btn py-2.5 rounded-xl text-xs font-bold transition bg-white text-indigo-600 shadow-sm';
+                } else {
+                    btn.className = 'period-btn py-2.5 rounded-xl text-xs font-bold transition text-slate-500';
+                }
+            });
+
+            const dateEl = document.getElementById('filter-date');
+            const monthEl = document.getElementById('filter-month');
+            const yearEl = document.getElementById('filter-year');
+            const labelEl = document.getElementById('picker-label');
+
+            dateEl.classList.add('hidden');
+            monthEl.classList.add('hidden');
+            yearEl.classList.add('hidden');
+
+            if (period === 'day') {
+                dateEl.classList.remove('hidden');
+                labelEl.textContent = 'ជ្រើសរើសថ្ងៃ';
+            } else if (period === 'month') {
+                monthEl.classList.remove('hidden');
+                labelEl.textContent = 'ជ្រើសរើសខែ';
+            } else {
+                yearEl.classList.remove('hidden');
+                labelEl.textContent = 'ជ្រើសរើសឆ្នាំ';
+            }
+            renderApp();
+        }
+
+        function populateYearSelect() {
+            const select = document.getElementById('filter-year');
+            const currentYear = new Date().getFullYear();
+            const years = new Set([currentYear, currentYear - 1, currentYear + 1]);
+            state.entries.forEach(e => {
+                const y = Number(String(e.date).slice(0, 4));
+                if (y) years.add(y);
+            });
+            const sorted = Array.from(years).sort((a, b) => b - a);
+            select.innerHTML = sorted.map(y => `<option value="${y}">${y}</option>`).join('');
+            select.value = String(currentYear);
+        }
+
+        function setFormType(type) {
+            state.formType = type;
+            document.querySelectorAll('.type-btn').forEach(btn => {
+                const isActive = btn.dataset.type === type;
+                if (type === 'income') {
+                    btn.className = isActive
+                        ? 'type-btn py-3 rounded-2xl text-xs font-bold border transition flex flex-col items-center gap-1 bg-emerald-50 border-emerald-500 text-emerald-700'
+                        : 'type-btn py-3 rounded-2xl text-xs font-bold border transition flex flex-col items-center gap-1 bg-white border-slate-200 text-slate-500';
+                } else if (type === 'expense') {
+                    btn.className = isActive
+                        ? 'type-btn py-3 rounded-2xl text-xs font-bold border transition flex flex-col items-center gap-1 bg-rose-50 border-rose-500 text-rose-700'
+                        : 'type-btn py-3 rounded-2xl text-xs font-bold border transition flex flex-col items-center gap-1 bg-white border-slate-200 text-slate-500';
+                } else {
+                    btn.className = isActive
+                        ? 'type-btn py-3 rounded-2xl text-xs font-bold border transition flex flex-col items-center gap-1 bg-amber-50 border-amber-500 text-amber-700'
+                        : 'type-btn py-3 rounded-2xl text-xs font-bold border transition flex flex-col items-center gap-1 bg-white border-slate-200 text-slate-500';
+                }
+            });
+        }
+
+        function setHistoryFilter(filter) {
+            state.historyFilter = filter;
+            document.querySelectorAll('.hfilter-btn').forEach(btn => {
+                if (btn.dataset.hfilter === filter) {
+                    btn.className = 'hfilter-btn py-2 rounded-xl text-[11px] font-bold transition bg-indigo-600 text-white';
+                } else {
+                    btn.className = 'hfilter-btn py-2 rounded-xl text-[11px] font-bold transition text-slate-500';
+                }
+            });
+            renderApp();
+        }
+
+        function handleAddEntry(e) {
+            e.preventDefault();
+            const rawAmt = Number(document.getElementById('entry-amount').value);
+            const date = document.getElementById('entry-date').value;
+            const note = document.getElementById('entry-note').value.trim();
+
+            if (!rawAmt || rawAmt <= 0 || !date) {
+                showToast('សូមបញ្ចូលចំនួនទឹកប្រាក់ត្រឹមត្រូវ', 'error');
+                return;
+            }
+
+            const amountUSD = state.currency === 'KHR' ? rawAmt / KHR_RATE : rawAmt;
+            state.entries.push({
+                id: Date.now(),
+                type: state.formType,
+                amountUSD,
+                date,
+                note
+            });
+
+            saveData();
+            populateYearSelect();
+            document.getElementById('entry-amount').value = '';
+            document.getElementById('entry-note').value = '';
+            showToast('បានរក្សាទុកទិន្នន័យ!');
+            renderApp();
+        }
+
+        function confirmDeleteEntry(id) {
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            const cancelBtn = document.getElementById('confirm-cancel-btn');
+            const okBtn = document.getElementById('confirm-ok-btn');
+
+            const cleanup = () => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+                cancelBtn.onclick = null;
+                okBtn.onclick = null;
+            };
+
+            cancelBtn.onclick = cleanup;
+            okBtn.onclick = () => {
+                state.entries = state.entries.filter(item => item.id !== id);
+                saveData();
+                cleanup();
+                showToast('បានលុបកំណត់ត្រា!');
+                renderApp();
+            };
+        }
+
+        function openGoalModal() {
+            const modal = document.getElementById('goal-modal');
+            const input = document.getElementById('goal-input');
+            const displayVal = state.currency === 'KHR'
+                ? Math.round(state.savingGoalUSD * KHR_RATE)
+                : state.savingGoalUSD;
+            input.value = displayVal;
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeGoalModal() {
+            const modal = document.getElementById('goal-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function saveSavingGoal() {
+            const val = Number(document.getElementById('goal-input').value);
+            if (!val || val <= 0) {
+                showToast('សូមបញ្ចូលគោលដៅធំជាង 0', 'error');
+                return;
+            }
+            state.savingGoalUSD = state.currency === 'KHR' ? val / KHR_RATE : val;
+            saveData();
+            closeGoalModal();
+            showToast('បានកំណត់គោលដៅសន្សំ!');
+            renderApp();
+        }
+
+        function renderApp() {
+            const today = getTodayStr();
+            const currentMonth = getCurrentMonthStr();
+            const currentYear = today.slice(0, 4);
+
+            let allIncome = 0, allSaving = 0;
+            let savDay = 0, savMonth = 0, savYear = 0;
+
+            state.entries.forEach(item => {
+                const amt = Number(item.amountUSD) || 0;
+                if (item.type === 'income') allIncome += amt;
+                if (item.type === 'saving') {
+                    allSaving += amt;
+                    if (item.date === today) savDay += amt;
+                    if (String(item.date).startsWith(currentMonth)) savMonth += amt;
+                    if (String(item.date).startsWith(currentYear)) savYear += amt;
+                }
+            });
+
+            document.getElementById('all-time-income').textContent = formatMoney(allIncome);
+            document.getElementById('all-time-saving').textContent = formatMoney(allSaving);
+            document.getElementById('total-sav-day').textContent = formatMoney(savDay);
+            document.getElementById('total-sav-month').textContent = formatMoney(savMonth);
+            document.getElementById('total-sav-year').textContent = formatMoney(savYear);
+
+            // Goal Progress
+            const goal = state.savingGoalUSD || 1000;
+            const pct = Math.min(100, Math.round((allSaving / goal) * 100));
+            const rem = Math.max(0, goal - allSaving);
+            document.getElementById('saving-goal-display').textContent = formatMoney(goal);
+            document.getElementById('saving-goal-percent').textContent = pct + '%';
+            document.getElementById('saving-goal-bar').style.width = pct + '%';
+            document.getElementById('saving-goal-remaining').textContent = rem === 0
+                ? 'សម្រេចគោលដៅសន្សំហើយ!'
+                : `នៅខ្វះ ${formatMoney(rem)} ទៀតដល់គោលដៅ`;
+
+            // Period Filtered Summary
+            const selDate = document.getElementById('filter-date').value || today;
+            const selMonth = document.getElementById('filter-month').value || currentMonth;
+            const selYear = document.getElementById('filter-year').value || currentYear;
+
+            const periodEntries = state.entries.filter(item => {
+                if (state.period === 'day') return item.date === selDate;
+                if (state.period === 'month') return String(item.date).startsWith(selMonth);
+                return String(item.date).startsWith(selYear);
+            });
+
+            let pInc = 0, pExp = 0, pSav = 0;
+            periodEntries.forEach(item => {
+                const amt = Number(item.amountUSD) || 0;
+                if (item.type === 'income') pInc += amt;
+                else if (item.type === 'expense') pExp += amt;
+                else if (item.type === 'saving') pSav += amt;
+            });
+
+            document.getElementById('sum-income').textContent = formatMoney(pInc);
+            document.getElementById('sum-expense').textContent = formatMoney(pExp);
+            document.getElementById('sum-saving').textContent = formatMoney(pSav);
+
+            // History List
+            const filteredHistory = periodEntries
+                .filter(item => state.historyFilter === 'all' ? true : item.type === state.historyFilter)
+                .sort((a, b) => b.id - a.id);
+
+            document.getElementById('history-count').textContent = `${filteredHistory.length} មុខ`;
+            const listEl = document.getElementById('history-list');
+
+            if (filteredHistory.length === 0) {
+                listEl.innerHTML = '<div class="bg-white rounded-3xl p-6 text-center text-xs text-slate-400 border border-slate-100">មិនមានប្រតិបត្តិការសម្រាប់រយៈពេលនេះទេ</div>';
+                return;
+            }
+
+            listEl.innerHTML = filteredHistory.map(item => {
+                const isInc = item.type === 'income';
+                const isSav = item.type === 'saving';
+                const badge = isInc
+                    ? 'bg-emerald-50 text-emerald-600'
+                    : isSav
+                        ? 'bg-amber-50 text-amber-600'
+                        : 'bg-rose-50 text-rose-600';
+                const icon = isInc ? 'fa-arrow-trend-up' : isSav ? 'fa-piggy-bank' : 'fa-arrow-trend-down';
+                const label = isInc ? 'ចំណូល' : isSav ? 'សន្សំ' : 'ចំណាយ';
+                const sign = item.type === 'expense' ? '-' : '+';
+                const amtColor = isInc ? 'text-emerald-600' : isSav ? 'text-amber-600' : 'text-rose-600';
+
+                return `
+                    <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-100 flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div class="w-10 h-10 rounded-2xl ${badge} flex items-center justify-center shrink-0">
+                                <i class="fa-solid ${icon} text-sm"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <p class="text-xs font-bold text-slate-800 truncate">${item.note || label}</p>
+                                <p class="text-[11px] text-slate-400">${label} • ${item.date}</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <span class="text-xs sm:text-sm font-bold ${amtColor}">${sign}${formatMoney(item.amountUSD)}</span>
+                            <button type="button" onclick="confirmDeleteEntry(${item.id})" class="w-8 h-8 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition flex items-center justify-center">
+                                <i class="fa-solid fa-trash-can text-xs"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function backupDataJSON() {
+            try {
+                const payload = {
+                    app: 'MainAppMSV',
+                    version: 1,
+                    exportedAt: new Date().toISOString(),
+                    currency: state.currency,
+                    savingGoalUSD: state.savingGoalUSD,
+                    entries: state.entries
+                };
+                const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `main-app-msv-backup-${getTodayStr()}.json`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                showToast('បានទាញយកឯកសារ Backup!');
+            } catch (e) {
+                showToast('មិនអាច Backup បានទេ', 'error');
+            }
+        }
+
+        function triggerRestore() {
+            const input = document.getElementById('restore-file-input');
+            input.value = '';
+            input.click();
+        }
+
+        function handleRestoreFile(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (!parsed || !Array.isArray(parsed.entries)) {
+                        showToast('ឯកសារ Backup មិនត្រឹមត្រូវទេ', 'error');
+                        return;
+                    }
+                    state.currency = parsed.currency === 'KHR' ? 'KHR' : 'USD';
+                    state.savingGoalUSD = Number(parsed.savingGoalUSD) > 0 ? Number(parsed.savingGoalUSD) : 1000;
+                    state.entries = parsed.entries;
+                    saveData();
+                    populateYearSelect();
+                    setCurrency(state.currency);
+                    showToast(`បានស្ដារទិន្នន័យ ${state.entries.length} មុខ!`);
+                } catch (err) {
+                    showToast('មិនអាចអានឯកសារ Backup បានទេ', 'error');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function exportToPDF() {
+            document.getElementById('pdf-date').textContent = getTodayStr();
+            document.getElementById('pdf-currency').textContent = state.currency === 'KHR' ? 'KHR (៛)' : 'USD ($)';
+
+            let totInc = 0, totExp = 0, totSav = 0;
+            state.entries.forEach(item => {
+                const amt = Number(item.amountUSD) || 0;
+                if (item.type === 'income') totInc += amt;
+                else if (item.type === 'expense') totExp += amt;
+                else if (item.type === 'saving') totSav += amt;
+            });
+
+            document.getElementById('pdf-total-income').textContent = formatMoney(totInc);
+            document.getElementById('pdf-total-expense').textContent = formatMoney(totExp);
+            document.getElementById('pdf-total-saving').textContent = formatMoney(totSav);
+
+            const sorted = [...state.entries].sort((a, b) => new Date(b.date) - new Date(a.date));
+            const tbody = document.getElementById('pdf-table-body');
+            tbody.innerHTML = sorted.length === 0
+                ? '<tr><td colspan="4" class="py-4 text-center text-slate-400">មិនទាន់មានទិន្នន័យ</td></tr>'
+                : sorted.map(item => {
+                    const label = item.type === 'income' ? 'ប្រាក់ចំណូល' : item.type === 'expense' ? 'ប្រាក់ចំណាយ' : 'ប្រាក់សន្សំ';
+                    const sign = item.type === 'expense' ? '-' : '+';
+                    return `
+                        <tr class="border-b border-slate-200">
+                            <td class="py-2 px-3">${item.date}</td>
+                            <td class="py-2 px-3">${label}</td>
+                            <td class="py-2 px-3">${item.note || '-'}</td>
+                            <td class="py-2 px-3 text-right font-bold">${sign}${formatMoney(item.amountUSD)}</td>
+                        </tr>
+                    `;
+                }).join('');
+
+            window.print();
+        }
+
+        window.onload = () => {
+            loadData();
+            populateYearSelect();
+            const today = getTodayStr();
+            document.getElementById('filter-date').value = today;
+            document.getElementById('filter-month').value = getCurrentMonthStr();
+            document.getElementById('entry-date').value = today;
+            setFormType('expense');
+            setCurrency(state.currency);
+            setPeriod('day');
+        };
+    </script>
+</body>
+</html>
